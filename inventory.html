@@ -12,6 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="在庫管理">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <style>
@@ -1709,6 +1710,9 @@ function showLoading(show) {
   document.getElementById('fb-loading').style.display = show ? 'flex' : 'none';
 }
 
+// 匿名ログインしてからDBに接続する（DBルールは「ログイン済みのみ」）。
+// ログインに失敗しても接続は試みる（ルールが公開のままの間は今まで通り動く）。
+function startSync() {
 db.ref('/').once('value').then(snap => {
   const data = snap.val() || {};
 
@@ -1766,8 +1770,16 @@ db.ref('/').once('value').then(snap => {
   });
 }).catch(err => {
   console.error('Firebase接続エラー:', err);
-  showLoading(false);
+  // 読み込めないまま操作すると空データで上書きしかねないので、画面は開けずに案内を出す
+  const box = document.getElementById('fb-loading');
+  box.innerHTML = '在庫データを読み込めませんでした。<br>通信状態を確認して、ページを再読み込みしてください。';
+  box.style.display = 'flex';
 });
+}
+
+firebase.auth().signInAnonymously()
+  .catch(err => console.warn('匿名ログイン失敗:', err))
+  .finally(startSync);
 
 // ---- 発注管理 ----
 const ORDER_STATUSES = ['依頼受付', '発注済み', '入荷済み', '渡し済み'];
